@@ -250,7 +250,7 @@ echo -e "${UNDERLINE}Underlined${NC}"
 | `--vacuum` | `set_journald_limits` | Vacuum archived journald logs after applying limits |
 | `--backup` | `file_download` | Backup existing file before overwriting |
 
-Flags can appear anywhere in the argument list:
+`--backup` comes right after the description. The other flags can appear anywhere in the argument list:
 
 ```bash
 apt_install --silent nginx php    # Flag first
