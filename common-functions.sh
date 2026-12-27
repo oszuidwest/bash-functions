@@ -727,9 +727,37 @@ function file_backup() {
 #     "http://server:8080/file1.txt|file1.txt" \
 #     "http://server:8080/file2.txt|file2.txt"
 function file_download() {
-    local dest dest_dir description backup_option=false
-    local failed=0
-    local temp_file
+    # Multi-file mode: download each "URL|FILENAME" as a single file
+    if [[ "$1" == "-m" ]]; then
+        local dest_dir="$2"
+        local description="$3"
+        local backup_flag=""
+        local failed=0
+        shift 3
+
+        if [[ "${1:-}" == "--backup" ]]; then
+            backup_flag="--backup"
+            shift
+        fi
+
+        local url_file filename
+        for url_file in "$@"; do
+            # Use | as delimiter (safe for URLs)
+            filename="${url_file##*|}"
+            file_download "${url_file%|*}" "${dest_dir}/${filename}" \
+                "${description} - ${filename}" "$backup_flag" || failed=1
+        done
+        return "$failed"
+    fi
+
+    local url="$1"
+    local dest="$2"
+    local description="$3"
+
+    # Never overwrite a file whose requested backup failed
+    if [[ "${4:-}" == "--backup" ]] && ! file_backup "$dest"; then
+        return 1
+    fi
 
     # Curl options for robustness
     local curl_opts=(
@@ -743,89 +771,27 @@ function file_download() {
         --retry-delay 5
     )
 
-    # Check for multi-file mode
-    if [[ "$1" == "-m" ]]; then
-        shift
-        dest_dir="$1"
-        description="$2"
-        shift 2
+    local sudo_cmd
+    sudo_cmd=$(get_sudo)
 
-        # Check for backup option
-        if [[ "${1:-}" == "--backup" ]]; then
-            backup_option=true
-            shift
-        fi
-
-        local sudo_cmd
-        sudo_cmd=$(get_sudo)
-
-        # Download each file
-        for url_file in "$@"; do
-            # Use | as delimiter (safe for URLs)
-            local filename="${url_file##*|}"
-            local url="${url_file%|*}"
-            local file_dest="${dest_dir}/${filename}"
-
-            # Never overwrite a file whose requested backup failed
-            if [[ "$backup_option" == true ]] && ! file_backup "${file_dest}"; then
-                failed=1
-                continue
-            fi
-
-            if [[ -z "$sudo_cmd" ]]; then
-                # Running as root, download directly
-                if ! curl "${curl_opts[@]}" -o "${file_dest}" "${url}"; then
-                    echo -e "${RED}Error: Unable to download ${description} - ${filename}.${NC}"
-                    failed=1
-                fi
-            else
-                # Not root, download to temp file first, then move with sudo
-                temp_file=$(mktemp)
-                if curl "${curl_opts[@]}" -o "${temp_file}" "${url}"; then
-                    ${sudo_cmd} mv "${temp_file}" "${file_dest}"
-                    ${sudo_cmd} chmod 644 "${file_dest}"
-                else
-                    echo -e "${RED}Error: Unable to download ${description} - ${filename}.${NC}"
-                    rm -f "${temp_file}"
-                    failed=1
-                fi
-            fi
-        done
-    else
-        # Single file mode
-        local url="$1"
-        dest="$2"
-        description="$3"
-
-        # Never overwrite a file whose requested backup failed
-        if [[ "${4:-}" == "--backup" ]] && ! file_backup "${dest}"; then
+    if [[ -z "$sudo_cmd" ]]; then
+        # Running as root, download directly
+        if ! curl "${curl_opts[@]}" -o "$dest" "$url"; then
+            echo -e "${RED}Error: Unable to download ${description}.${NC}"
             return 1
         fi
-
-        local sudo_cmd
-        sudo_cmd=$(get_sudo)
-
-        if [[ -z "$sudo_cmd" ]]; then
-            # Running as root, download directly
-            if ! curl "${curl_opts[@]}" -o "${dest}" "${url}"; then
-                echo -e "${RED}Error: Unable to download ${description}.${NC}"
-                return 1
-            fi
-        else
-            # Not root, download to temp file first, then move with sudo
-            temp_file=$(mktemp)
-            if curl "${curl_opts[@]}" -o "${temp_file}" "${url}"; then
-                ${sudo_cmd} mv "${temp_file}" "${dest}"
-                ${sudo_cmd} chmod 644 "${dest}"
-            else
-                echo -e "${RED}Error: Unable to download ${description}.${NC}"
-                rm -f "${temp_file}"
-                return 1
-            fi
+    else
+        # Not root, download to temp file first, then move with sudo
+        local temp_file
+        temp_file=$(mktemp)
+        if ! { curl "${curl_opts[@]}" -o "$temp_file" "$url" &&
+            $sudo_cmd mv "$temp_file" "$dest" &&
+            $sudo_cmd chmod 644 "$dest"; }; then
+            echo -e "${RED}Error: Unable to download ${description}.${NC}"
+            rm -f "$temp_file"
+            return 1
         fi
     fi
-
-    return $failed
 }
 
 # =============================================================================
