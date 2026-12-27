@@ -274,7 +274,7 @@ apt_install nginx php --silent    # Flag last
 | Code | Meaning |
 |------|---------|
 | 0 | Download successful |
-| 1 | Download failed (network error, HTTP error, etc.), or `--backup` failed and the file was left untouched |
+| 1 | A download failed (network error, HTTP error, etc.), or a backup failed and that file was left untouched. With `-m`, the other files are still tried |
 
 **`is_valid`:**
 

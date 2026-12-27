@@ -776,22 +776,21 @@ function file_download() {
 
     if [[ -z "$sudo_cmd" ]]; then
         # Running as root, download directly
-        if ! curl "${curl_opts[@]}" -o "$dest" "$url"; then
-            echo -e "${RED}Error: Unable to download ${description}.${NC}"
-            return 1
-        fi
+        curl "${curl_opts[@]}" -o "$dest" "$url" && return 0
     else
         # Not root, download to temp file first, then move with sudo
         local temp_file
-        temp_file=$(mktemp)
-        if ! { curl "${curl_opts[@]}" -o "$temp_file" "$url" &&
+        if temp_file=$(mktemp) &&
+            curl "${curl_opts[@]}" -o "$temp_file" "$url" &&
             $sudo_cmd mv "$temp_file" "$dest" &&
-            $sudo_cmd chmod 644 "$dest"; }; then
-            echo -e "${RED}Error: Unable to download ${description}.${NC}"
-            rm -f "$temp_file"
-            return 1
+            $sudo_cmd chmod 644 "$dest"; then
+            return 0
         fi
+        rm -f "$temp_file"
     fi
+
+    echo -e "${RED}Error: Unable to download ${description}.${NC}"
+    return 1
 }
 
 # =============================================================================
