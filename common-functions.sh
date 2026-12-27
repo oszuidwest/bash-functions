@@ -689,15 +689,16 @@ function set_journald_limits() {
 # 1 - Backup failed
 function file_backup() {
     local file="$1"
+    local sudo_cmd
+    sudo_cmd=$(get_sudo)
 
-    if [[ ! -f "$file" ]]; then
+    # Check with the same rights as the copy; a failing sudo must not look like an absent file
+    if ${sudo_cmd:+$sudo_cmd} test ! -f "$file"; then
         return 0
     fi
 
     local backup_path
     backup_path="${file}.bak.$(date +%Y%m%d%H%M%S)"
-    local sudo_cmd
-    sudo_cmd=$(get_sudo)
 
     if ${sudo_cmd:+$sudo_cmd} cp "$file" "$backup_path"; then
         echo -e "${YELLOW}Backup of '$file' created at '$backup_path'.${NC}"
@@ -782,8 +783,8 @@ function file_download() {
         local temp_file
         if temp_file=$(mktemp) &&
             curl "${curl_opts[@]}" -o "$temp_file" "$url" &&
-            $sudo_cmd mv "$temp_file" "$dest" &&
-            $sudo_cmd chmod 644 "$dest"; then
+            chmod 644 "$temp_file" &&
+            $sudo_cmd mv "$temp_file" "$dest"; then
             return 0
         fi
         rm -f "$temp_file"
