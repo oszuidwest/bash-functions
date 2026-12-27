@@ -186,7 +186,10 @@ function assert_hw_rpi() {
 
         local response
         while true; do
-            read -r -p "Continue anyway? (y/n): " response
+            if ! read -r -p "Continue anyway? (y/n): " response; then
+                echo "Error: stdin closed before the question was answered." >&2
+                exit 1
+            fi
             case "$response" in
                 [Yy]) return 0 ;;
                 [Nn]) exit 1 ;;
