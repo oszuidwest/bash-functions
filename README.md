@@ -269,19 +269,12 @@ apt_install nginx php --silent    # Flag last
 | 0 | Backup created, or nothing to back up (file absent) |
 | 1 | Backup failed |
 
-An absent file is treated as success (a no-op), so the backup-before-overwrite
-idiom stays `set -e`-safe without an `[ -f "$file" ]` guard:
-
-```bash
-file_backup "$config" || exit 1   # absent = nothing to do, real failure = exit
-```
-
 **`file_download`:**
 
 | Code | Meaning |
 |------|---------|
 | 0 | Download successful |
-| 1 | Download failed (network error, HTTP error, etc.) |
+| 1 | Download failed (network error, HTTP error, etc.), or `--backup` failed and the file was left untouched |
 
 **`is_valid`:**
 
@@ -415,18 +408,6 @@ is_valid "$input" "num" "PORT"  # Exits if invalid!
 | `download_file` | `file_download` |
 | `download_file ... backup` | `file_download ... --backup` |
 | Multi-file `URL:filename` | Multi-file `URL\|filename` |
-
-### Behavioral changes
-
-**`file_backup` return codes:** `file_backup` no longer returns `2` for an
-absent file — it now returns `0` (absent = nothing to back up = success).
-Callers that branched on `2` (`case $?` / `[ $? -eq 2 ]`) should drop that
-branch; absent and backed-up are both `0` now. This makes the common
-backup-before-overwrite call correct under `set -e`:
-
-```bash
-file_backup "$config" || exit 1   # was unsafe: an absent file returned 2
-```
 
 ## License
 

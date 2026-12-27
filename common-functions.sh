@@ -690,9 +690,6 @@ function set_journald_limits() {
 function file_backup() {
     local file="$1"
 
-    # Nothing to back up is success, not an error: this keeps the common
-    # "back up before overwrite" call set -e-safe (file_backup "$f" || exit 1)
-    # without forcing every caller to add an [ -f "$f" ] guard.
     if [[ ! -f "$file" ]]; then
         return 0
     fi
@@ -702,9 +699,7 @@ function file_backup() {
     local sudo_cmd
     sudo_cmd=$(get_sudo)
 
-    ${sudo_cmd:+$sudo_cmd} cp "$file" "$backup_path"
-
-    if [[ -f "$backup_path" ]]; then
+    if ${sudo_cmd:+$sudo_cmd} cp "$file" "$backup_path"; then
         echo -e "${YELLOW}Backup of '$file' created at '$backup_path'.${NC}"
         return 0
     else
@@ -771,8 +766,7 @@ function file_download() {
             local url="${url_file%|*}"
             local file_dest="${dest_dir}/${filename}"
 
-            # Backup if requested; a real backup failure must not be masked,
-            # so skip the download rather than overwrite an un-backed-up file
+            # Never overwrite a file whose requested backup failed
             if [[ "$backup_option" == true ]] && ! file_backup "${file_dest}"; then
                 failed=1
                 continue
@@ -803,14 +797,8 @@ function file_download() {
         dest="$2"
         description="$3"
 
-        # Check for backup option
-        if [[ "${4:-}" == "--backup" ]]; then
-            backup_option=true
-        fi
-
-        # Backup if requested; abort on a real backup failure rather than
-        # overwrite an un-backed-up file
-        if [[ "$backup_option" == true ]] && ! file_backup "${dest}"; then
+        # Never overwrite a file whose requested backup failed
+        if [[ "${4:-}" == "--backup" ]] && ! file_backup "${dest}"; then
             return 1
         fi
 
