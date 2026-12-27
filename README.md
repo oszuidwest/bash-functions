@@ -21,7 +21,7 @@ assert_os_linux
 assert_tool curl git
 assert_user_privileged "root"
 
-prompt_user "DOMAIN" "example.com" "Enter domain" "host"
+prompt_user "DOMAIN" "example.com" "Enter domain" "host" || exit 1
 apt_install --silent nginx certbot
 
 echo -e "${GREEN}Setup complete for ${DOMAIN}${NC}"
