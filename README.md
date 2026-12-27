@@ -109,10 +109,6 @@ variables (skipping the prompt) for non-interactive usage.
 prompt_user "VAR_NAME" "default" "Prompt message" "type"
 ```
 
-Press Enter to use the default. If stdin closes before a response, the function
-returns 1. For non-interactive runs, set the variable in the environment or
-handle the failure in the caller.
-
 **Parameters:**
 - `VAR_NAME` - Variable name to store result (will be created)
 - `default` - Default value if user presses Enter
@@ -177,6 +173,9 @@ export PORT="3000"
 export DB_PASSWORD="…"
 ./script.sh  # Uses env vars, skips prompts
 ```
+
+If stdin closes before an answer, all three report an error and return 1, even
+when `prompt_user` has a default. Add `|| exit 1` in scripts without `set -e`.
 
 ### APT Package Management
 
