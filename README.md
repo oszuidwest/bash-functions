@@ -21,7 +21,7 @@ assert_os_linux
 assert_tool curl git
 assert_user_privileged "root"
 
-prompt_user "DOMAIN" "example.com" "Enter domain" "host"
+prompt_user "DOMAIN" "example.com" "Enter domain" "host" || exit 1
 apt_install --silent nginx certbot
 
 echo -e "${GREEN}Setup complete for ${DOMAIN}${NC}"
@@ -173,6 +173,9 @@ export PORT="3000"
 export DB_PASSWORD="…"
 ./script.sh  # Uses env vars, skips prompts
 ```
+
+If stdin closes before an answer, all three report an error and return 1, even
+when `prompt_user` has a default. Add `|| exit 1` in scripts without `set -e`.
 
 ### APT Package Management
 
