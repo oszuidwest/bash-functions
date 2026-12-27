@@ -49,7 +49,7 @@ Quick reference of all functions. Click a function name to jump to detailed docu
 | [`set_timezone`](#setters) | Set system timezone | returns 0/1 |
 | [`set_time_sync`](#setters) | Enable system time synchronization | returns 0/1 |
 | [`set_journald_limits`](#setters) | Limit journald storage | returns 0/1 |
-| [`file_backup`](#file-operations) | Create timestamped backup | returns 0/1/2 |
+| [`file_backup`](#file-operations) | Create timestamped backup | returns 0/1 |
 | [`file_download`](#file-operations) | Download file(s) with retry | returns 0/1 |
 
 ## Function Reference
@@ -253,7 +253,7 @@ echo -e "${UNDERLINE}Underlined${NC}"
 | `--vacuum` | `set_journald_limits` | Vacuum archived journald logs after applying limits |
 | `--backup` | `file_download` | Backup existing file before overwriting |
 
-Flags can appear anywhere in the argument list:
+`--backup` comes right after the description. The other flags can appear anywhere in the argument list:
 
 ```bash
 apt_install --silent nginx php    # Flag first
@@ -269,16 +269,15 @@ apt_install nginx php --silent    # Flag last
 
 | Code | Meaning |
 |------|---------|
-| 0 | Backup created successfully |
+| 0 | Backup created, or nothing to back up (file absent) |
 | 1 | Backup failed |
-| 2 | File does not exist (nothing to backup) |
 
 **`file_download`:**
 
 | Code | Meaning |
 |------|---------|
 | 0 | Download successful |
-| 1 | Download failed (network error, HTTP error, etc.) |
+| 1 | A download failed (network error, HTTP error, etc.), or a backup failed and that file was left untouched. With `-m`, the other files are still tried |
 
 **`is_valid`:**
 
@@ -317,13 +316,8 @@ if ! file_download "$url" "$dest" "config"; then
     cp /defaults/config.txt "$dest"
 fi
 
-# Handle backup status
-file_backup "/etc/app.conf"
-case $? in
-    0) echo "Backup created" ;;
-    1) echo "Backup failed!" ; exit 1 ;;
-    2) echo "No existing file, skipping backup" ;;
-esac
+# Back up an existing config before overwriting it (absent file = no-op)
+file_backup "/etc/app.conf" || exit 1
 
 # Validate before using
 if ! is_valid "$input" "email" "EMAIL"; then
