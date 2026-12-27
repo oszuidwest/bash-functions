@@ -282,7 +282,10 @@ function prompt_user() {
         fi
     else
         while true; do
-            read -r -p "${prompt} [default: ${default_value}]: " input
+            if ! read -r -p "${prompt} [default: ${default_value}]: " input; then
+                echo "Error: stdin closed before $var_name was provided. Set $var_name in the environment for non-interactive use." >&2
+                return 1
+            fi
             input="${input:-$default_value}"
             if is_valid "$input" "$var_type" "$var_name"; then
                 break
